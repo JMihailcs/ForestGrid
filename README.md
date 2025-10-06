@@ -14,8 +14,8 @@ This project is a web-based application designed to analyze and visualize enviro
 ## Installation
 1. Clone the repository:
    ```bash
-   git clone https://github.com/your-username/project-title.git
-   cd project-title
+   git clone https://github.com/JMihailcs/ForestGrid.git
+   cd ForestGrid
 
 2. Serve the files locally using Python:
     
