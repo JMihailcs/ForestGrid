@@ -1,0 +1,31 @@
+{
+  "type": "FeatureCollection",
+  "name": "grid_cells_demo_cusco",
+  "crs": { "type": "name", "properties": { "name": "EPSG:4326" } },
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "temp_c": 34.0, "ndvi": 0.20, "pop_dens_km2": 9000, "ghi_kwh_m2_yr": 2145, "cell_area_m2": 300000 },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-71.9800, -13.5200], [-71.9785, -13.5200],
+          [-71.9785, -13.5215], [-71.9800, -13.5215],
+          [-71.9800, -13.5200]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "temp_c": 33.2, "ndvi": 0.27, "pop_dens_km2": 8200, "ghi_kwh_m2_yr": 2158, "cell_area_m2": 300000 },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-71.9785, -13.5200], [-71.9770, -13.5200],
+          [-71.9770, -13.5215], [-71.9785, -13.5215],
+          [-71.9785, -13.5200]
+        ]]
+      }
+    }
+  ]
+}

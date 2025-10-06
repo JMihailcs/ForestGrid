@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>ForestGrid</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+
+  <!-- Leaflet CSS -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+  <!-- Leaflet Draw CSS -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.css"
+  />
+
+  <style>
+    html, body { height: 100%; margin: 0; }
+    #app { display: grid; grid-template-columns: 360px 1fr; height: 100%; }
+    #sidebar {
+      padding: 14px; border-right: 1px solid #e5e5e5; background: #fafafa;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Inter, Arial;
+      overflow-y: auto;
+    }
+    #map { width: 100%; height: 100%; position: relative; }
+    .title { font-weight: 800; font-size: 20px; margin-bottom: 10px; letter-spacing: 0.2px; }
+
+    .section { margin: 14px 0; }
+    .label { font-weight: 700; font-size: 13px; margin-bottom: 6px; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    select, input[type="number"], button {
+      padding: 6px 8px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px; background: #fff;
+    }
+    button.primary { background: #2b7; color: #fff; border: none; }
+    button.secondary { background: #555; color: #fff; border: none; }
+    button.ghost { background: #eee; color: #333; border: 1px solid #ddd; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .metrics { background: #fff; border: 1px solid #eee; border-radius: 8px; padding: 10px; }
+    .metric { font-size: 13px; margin: 6px 0; }
+    .legend { font-size: 12px; color: #666; }
+    .note { font-size: 12px; color: #666; margin-top: 6px; line-height: 1.3; }
+
+    /* Leyenda visual */
+    #legendBox {
+      margin-top: 8px;
+      background: #fff;
+      border: 1px solid #eee;
+      border-radius: 8px;
+      padding: 10px;
+    }
+    #legendTitle { font-size: 12px; font-weight: 600; margin-bottom: 6px; }
+    #legendBar {
+      height: 10px;
+      border-radius: 6px;
+      background: linear-gradient(to right, rgb(0,80,255), rgb(255,80,0));
+      margin: 6px 0;
+    }
+    #legendScale {
+      display: flex; justify-content: space-between; font-size: 12px; color: #444;
+    }
+
+    /* Panel flotante de datos de la zona (sobre el mapa) */
+    #aoiTooltip {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      background: rgba(255,255,255,0.96);
+      border: 1px solid #e6e6e6;
+      border-radius: 10px;
+      padding: 10px 12px;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.08);
+      min-width: 240px;
+      z-index: 500;
+      display: none;
+    }
+    #aoiTooltip .head {
+      font-size: 13px; font-weight: 700; margin-bottom: 6px;
+    }
+    #aoiTooltip .item {
+      font-size: 12px; margin: 4px 0;
+    }
+
+    /* Panel de comparativa a la derecha (tabla + chart) */
+    #comparePanel {
+      position: absolute;
+      right: 12px;
+      bottom: 12px;
+      width: 360px;
+      max-width: calc(100% - 24px);
+      background: rgba(255,255,255,0.96);
+      border: 1px solid #e6e6e6;
+      border-radius: 12px;
+      padding: 10px 12px;
+      box-shadow: 0 10px 24px rgba(0,0,0,0.12);
+      z-index: 520;
+      display: none; /* visible tras analizar/simular */
+    }
+    #comparePanel .title {
+      font-size: 14px; font-weight: 800; margin: 4px 0 8px;
+    }
+    .compare-row {
+      display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px;
+      font-size: 12px; padding: 6px 0; border-bottom: 1px dashed #eee;
+    }
+    .compare-row.header { font-weight: 700; border-bottom: 1px solid #eee; }
+    .compare-row:last-child { border-bottom: none; }
+    #compareChart {
+      width: 100%;
+      height: 160px;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <aside id="sidebar">
+      <div class="title">ForestGrid</div>
+
+      <!-- Selección de mapa/capa -->
+      <div class="section">
+        <div class="label">Mapa</div>
+        <div class="row">
+          <select id="layerSelect" title="Selecciona la capa a visualizar">
+            <option value="temp_c">Temperatura (°C)</option>
+            <option value="ghi_kwh_m2_yr">Radiación (GHI kWh/m²·año)</option>
+            <option value="ndvi">Vegetación (NDVI)</option>
+            <option value="pop_dens_km2">Personas (densidad /km²)</option>
+            <option value="cloud_cover_pct">Nubosidad (%)</option>
+          </select>
+
+          <select id="renderMode" title="Visualización">
+            <option value="points">Puntos</option>
+            <option value="heat">Heatmap</option>
+          </select>
+
+          <button id="btnRefresh" class="ghost">Actualizar</button>
+        </div>
+
+        <!-- Leyenda dinámica -->
+        <div id="legendBox">
+          <div id="legendTitle">Rango</div>
+          <div id="legendBar"></div>
+          <div id="legendScale"><span id="legendMin">—</span><span id="legendMax">—</span></div>
+        </div>
+      </div>
+
+      <!-- Zona de análisis -->
+      <div class="section">
+        <div class="label">Zona de análisis</div>
+        <div class="row">
+          <button id="btnDrawAOI" class="primary">✏️ Dibujar zona</button>
+          <button id="btnAnalyze" class="secondary">🔍 Analizar zona</button>
+          <button id="btnClear" class="ghost">Limpiar</button>
+        </div>
+        <div class="note">
+          Dibuja un polígono, analiza la zona y verás un resumen flotante sobre el mapa.
+        </div>
+      </div>
+
+      <!-- Plantación / efecto -->
+      <div class="section">
+        <div class="label">Acciones de mitigación</div>
+        <div class="row">
+          <button id="btnPlantZones" class="secondary" disabled>🌳 Plantar en zonas seleccionadas</button>
+          <button id="btnSeeEffect" class="ghost">▶ Ver efecto</button>
+        </div>
+        <div class="note">
+          “Plantar” se habilita al analizar. Si no es recomendado, te pediremos confirmación.
+          “Ver efecto” muestra la variación térmica simulada (1 km).
+        </div>
+      </div>
+
+      <!-- Paneles solares -->
+      <div class="section">
+        <div class="label">Paneles solares</div>
+        <div class="row">
+          <button id="btnSolarSuggest" class="secondary">☀️ Sugerir</button>
+        </div>
+        <div class="note">
+          Sugiere ubicaciones según radiación (GHI) y nubosidad.
+        </div>
+      </div>
+
+      <!-- Resultados generales -->
+      <div class="section">
+        <div class="label">Resultados</div>
+        <div id="results" class="metrics">
+          <div class="metric">Dibuja una zona y pulsa “Analizar zona”.</div>
+        </div>
+      </div>
+    </aside>
+
+    <div id="map">
+      <!-- Panel flotante con datos de la zona -->
+      <div id="aoiTooltip">
+        <div class="head">Zona seleccionada</div>
+        <div id="aoiTooltipBody"></div>
+      </div>
+
+      <!-- Panel de comparativa a la derecha -->
+      <div id="comparePanel">
+        <div class="title">Comparativa (Antes vs. Después)</div>
+        <div class="compare-row header"><div>Métrica</div><div>Antes</div><div>Después</div></div>
+        <div id="compareList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Leaflet JS -->
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+  <!-- Leaflet Draw JS -->
+  <script src="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js"></script>
+  <!-- Turf JS -->
+  <script src="https://unpkg.com/@turf/turf@6.5.0/turf.min.js"></script>
+  <!-- Heatmap plugin -->
+  <script src="https://unpkg.com/leaflet.heat/dist/leaflet-heat.js"></script>
+
+
+  <script src="./app.js"></script>
+</body>
+</html>
